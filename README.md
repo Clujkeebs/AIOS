@@ -38,7 +38,7 @@ This starts the web UI, API, Ghost daemon, Redis, and local pgvector Postgres.
 
 ## Vercel
 
-The frontend builds to `dist`. API calls are handled by the Vercel function at `api/[...path].cjs`, which reuses the Express app from `server/app.cjs`.
+The frontend builds to `dist`. API calls are handled by the Vercel function at `api/[...path].js`, which reuses the Express app from `server/app.cjs`.
 
 Set these Vercel environment variables:
 
