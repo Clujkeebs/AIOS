@@ -27,6 +27,8 @@ services:
       AES_MASTER_KEY: change-me-32-byte-minimum-key-value
       SUPABASE_URL: ${SUPABASE_URL:-}
       SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
+      GROQ_SECRET_REF: ${GROQ_SECRET_REF:-}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
     ports:
       - "8787:8787"
     volumes:
@@ -49,6 +51,9 @@ services:
       HEARTBEAT_MINUTES: 15
       SUPABASE_URL: ${SUPABASE_URL:-}
       SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
+      GROQ_SECRET_REF: ${GROQ_SECRET_REF:-}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      AGENT_WORKER_CONCURRENCY: 8
     volumes:
       - .:/app
       - /app/node_modules

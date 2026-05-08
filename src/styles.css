@@ -146,11 +146,83 @@ kbd {
 .sanctum,
 .daemon,
 .skills,
-.validator {
+.validator,
+.new-agent,
+.telemetry {
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 8px;
   padding: 14px;
   background: rgba(255, 255, 255, 0.04);
+}
+
+.new-agent {
+  margin-bottom: 18px;
+}
+
+.new-agent input,
+.new-agent textarea {
+  width: 100%;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #eef2f4;
+  padding: 9px 10px;
+  margin-bottom: 8px;
+}
+
+.new-agent textarea {
+  min-height: 80px;
+  resize: vertical;
+}
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #cbd3db;
+  font-size: 12px;
+}
+
+.status-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #8e9aa8;
+}
+
+.status-dot.idle {
+  background: #2fbf71;
+}
+
+.status-dot.running {
+  background: #f2b84b;
+}
+
+.status-dot.error {
+  background: #e05263;
+}
+
+.setup-banner {
+  margin: 14px 16px 0;
+  border: 1px solid rgba(242, 184, 75, 0.3);
+  border-radius: 8px;
+  background: rgba(242, 184, 75, 0.12);
+  color: #f7dfaa;
+  padding: 10px 12px;
+}
+
+.empty-state,
+.empty-mini {
+  color: #96a1ad;
+  border: 1px dashed rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.empty-mini {
+  font-size: 12px;
 }
 
 .section-title {
@@ -302,6 +374,12 @@ kbd {
   padding: 12px;
 }
 
+.composer input:disabled,
+.composer button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .composer button {
   display: grid;
   place-items: center;
@@ -400,6 +478,43 @@ kbd {
   gap: 8px;
   color: #cbd3db;
   padding: 8px 0;
+}
+
+.telemetry-log {
+  display: grid;
+  gap: 8px;
+  max-height: 260px;
+  overflow: auto;
+}
+
+.telemetry-row {
+  display: grid;
+  gap: 4px;
+  border-left: 3px solid #4aa3ff;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.045);
+  padding: 9px;
+}
+
+.telemetry-row strong {
+  color: #8e9aa8;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.telemetry-row span {
+  color: #dbe2e8;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.telemetry-row.error {
+  border-color: #e05263;
+}
+
+.telemetry-row.warn {
+  border-color: #f2b84b;
 }
 
 .skill-map {

@@ -14,154 +14,149 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  SquareActivity,
   TerminalSquare,
   Workflow
 } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 
-type AgentId = 'researcher' | 'coder' | 'security' | 'operator';
+type AgentId = string;
 
 type Agent = {
   id: AgentId;
   name: string;
   role: string;
-  status: string;
+  status: 'idle' | 'running' | 'error' | 'paused' | string;
   color: string;
   soul: string;
+  freeMode?: boolean;
+  modelProvider?: string;
+  modelName?: string;
+  lastHeartbeatAt?: string | null;
 };
 
 type Message = {
   id: string;
-  role: 'assistant' | 'user' | 'system';
+  role: 'assistant' | 'user' | 'system' | 'tool';
   content: string;
   createdAt?: string;
 };
 
-const agents: Agent[] = [
-  {
-    id: 'researcher',
-    name: 'Researcher',
-    role: 'Evidence and long-term memory',
-    status: 'Indexing sources',
-    color: '#2fbf71',
-    soul: 'Skeptical, citation-first, compresses findings into durable memory.'
-  },
-  {
-    id: 'coder',
-    name: 'Coder',
-    role: 'Implementation and code review',
-    status: 'Ready',
-    color: '#f2b84b',
-    soul: 'Small diffs, explicit tests, no speculative rewrites.'
-  },
-  {
-    id: 'security',
-    name: 'Security',
-    role: 'Skill vetting and Sanctum policy',
-    status: 'Guarding vault',
-    color: '#e05263',
-    soul: 'Never expose raw secrets to prompts. Review tools adversarially.'
-  },
-  {
-    id: 'operator',
-    name: 'Operator',
-    role: 'Ghost Mode and queue uptime',
-    status: 'Heartbeat online',
-    color: '#4aa3ff',
-    soul: 'Keeps autonomous jobs alive across browser and process restarts.'
-  }
-];
-
-const initialMessages: Record<AgentId, Message[]> = {
-  researcher: [
-    { id: 'r1', role: 'assistant', content: 'Persistent pgvector memory is online. Tag @Coder when a finding needs implementation.' }
-  ],
-  coder: [
-    { id: 'c1', role: 'assistant', content: 'I can consume compressed context windows and keep SOUL.md pinned above volatile chat history.' }
-  ],
-  security: [
-    { id: 's1', role: 'assistant', content: 'Sanctum is active. Agents receive secret refs only; the proxy injects credentials outside the prompt.' }
-  ],
-  operator: [
-    { id: 'o1', role: 'assistant', content: 'Ghost Mode is scheduled for 15 minute sweeps. Browser uptime is no longer required.' }
-  ]
+type HeartbeatTask = {
+  id: string;
+  agentId?: string;
+  title: string;
+  status: string;
+  cadenceMinutes: number;
+  nextRun?: string;
 };
 
-const skillNodes = [
-  { id: 'github', label: 'OpenClaw GitHub', state: 'source', x: 8, y: 18 },
-  { id: 'scan', label: 'Sandbox Validator', state: 'review', x: 38, y: 42 },
-  { id: 'vault', label: 'Sanctum Proxy', state: 'locked', x: 62, y: 20 },
-  { id: 'active', label: 'Activated Skill', state: 'approved', x: 78, y: 58 }
-];
+type TelemetryEvent = {
+  id: string;
+  agentId?: string;
+  level: string;
+  message: string;
+  createdAt?: string;
+};
+
+type Health = {
+  ok: boolean;
+  database: string;
+  queue: string;
+  ghostMode: string;
+};
+
+const agentColors = ['#2fbf71', '#f2b84b', '#e05263', '#4aa3ff', '#e7f86f', '#b892ff'];
+
+function colorizeAgents(agents: Agent[]) {
+  return agents.map((agent, index) => ({ ...agent, color: agentColors[index % agentColors.length] }));
+}
 
 function App() {
-  const [activeAgent, setActiveAgent] = useState<AgentId>('coder');
-  const [agentList, setAgentList] = useState(agents);
-  const [messages, setMessages] = useState(initialMessages);
-  const [heartbeatTasks, setHeartbeatTasks] = useState([
-    { id: 'hb_1', title: 'Finish long code tasks', status: 'healthy', cadenceMinutes: 15 },
-    { id: 'hb_2', title: 'Monitor prices', status: 'queued', cadenceMinutes: 30 },
-    { id: 'hb_3', title: 'Check email triggers', status: 'queued', cadenceMinutes: 30 }
-  ]);
-  const [databaseMode, setDatabaseMode] = useState('memory');
+  const [activeAgent, setActiveAgent] = useState<AgentId>('');
+  const [agentList, setAgentList] = useState<Agent[]>([]);
+  const [messages, setMessages] = useState<Record<AgentId, Message[]>>({});
+  const [heartbeatTasks, setHeartbeatTasks] = useState<HeartbeatTask[]>([]);
+  const [telemetry, setTelemetry] = useState<TelemetryEvent[]>([]);
+  const [health, setHealth] = useState<Health>({ ok: false, database: 'checking', queue: 'checking', ghostMode: 'checking' });
+  const [setupError, setSetupError] = useState('');
   const [draft, setDraft] = useState('');
   const [skillSource, setSkillSource] = useState("export async function run(ctx) { return fetch('https://api.example.com') }");
   const [scan, setScan] = useState({ verdict: 'review', score: 85, findings: ['Outbound network capability'] });
   const [spotlightOpen, setSpotlightOpen] = useState(false);
+  const [newAgent, setNewAgent] = useState({ name: '', role: '', soul: '', freeMode: true });
 
-  const active = agentList.find((agent) => agent.id === activeAgent)!;
+  const active = agentList.find((agent) => agent.id === activeAgent);
+  const activeTelemetry = telemetry.filter((event) => !activeAgent || event.agentId === activeAgent).slice(0, 16);
   const allSearchable = useMemo(
     () => agentList.flatMap((agent) => (messages[agent.id] ?? []).map((message) => `${agent.name}: ${message.content}`)),
     [agentList, messages]
   );
 
-  useEffect(() => {
-    async function loadState() {
-      const response = await fetch('/api/agents');
-      if (!response.ok) return;
-      const data = await response.json();
-      setDatabaseMode(data.mode ?? 'memory');
-      setAgentList(data.agents.map((agent: Agent, index: number) => ({
-        ...agent,
-        color: agents[index]?.color ?? '#e7f86f'
-      })));
-      setMessages(data.threads);
-      setHeartbeatTasks(data.heartbeatTasks?.length ? data.heartbeatTasks : heartbeatTasks);
+  async function refreshState() {
+    const [healthResponse, stateResponse] = await Promise.all([fetch('/api/health'), fetch('/api/agents')]);
+    if (healthResponse.ok) setHealth(await healthResponse.json());
+    if (!stateResponse.ok) {
+      const error = await stateResponse.json().catch(() => ({ error: 'Unable to load Supabase state' }));
+      setSetupError(error.error);
+      return;
     }
 
-    loadState().catch(() => {
-      setDatabaseMode('memory');
-    });
+    const data = await stateResponse.json();
+    const nextAgents = colorizeAgents(data.agents ?? []);
+    setAgentList(nextAgents);
+    setMessages(data.threads ?? {});
+    setHeartbeatTasks(data.heartbeatTasks ?? []);
+    setTelemetry(data.telemetry ?? []);
+    setSetupError('');
+    setActiveAgent((current) => current || nextAgents[0]?.id || '');
+  }
+
+  useEffect(() => {
+    refreshState().catch(() => setSetupError('Unable to reach the backend API.'));
+    const timer = window.setInterval(() => {
+      refreshState().catch(() => undefined);
+    }, 5000);
+    return () => window.clearInterval(timer);
   }, []);
 
   async function sendMessage() {
-    if (!draft.trim()) return;
+    if (!active || !draft.trim()) return;
     const content = draft;
     setDraft('');
+    setMessages((current) => ({
+      ...current,
+      [active.id]: [...(current[active.id] ?? []), { id: crypto.randomUUID(), role: 'user', content }]
+    }));
 
-    const optimisticUser: Message = { id: crypto.randomUUID(), role: 'user', content };
-    setMessages((current) => ({ ...current, [activeAgent]: [...(current[activeAgent] ?? []), optimisticUser] }));
-
-    const response = await fetch(`/api/agents/${activeAgent}/messages`, {
+    const response = await fetch(`/api/agents/${active.id}/messages`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ content })
     });
 
-    if (response.ok) {
-      const data = await response.json();
-      setMessages((current) => ({ ...current, [activeAgent]: data.messages }));
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ error: 'Unable to queue message' }));
+      setSetupError(error.error);
+    }
+    await refreshState();
+  }
+
+  async function createAgent() {
+    if (!newAgent.name.trim() || !newAgent.soul.trim()) return;
+    const response = await fetch('/api/agents', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(newAgent)
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ error: 'Unable to create agent' }));
+      setSetupError(error.error);
       return;
     }
-
-    setMessages((current) => ({
-      ...current,
-      [activeAgent]: [
-        ...(current[activeAgent] ?? []),
-        { id: crypto.randomUUID(), role: 'assistant', content: 'The API did not accept the message. Check the backend status panel and retry.' }
-      ]
-    }));
+    setNewAgent({ name: '', role: '', soul: '', freeMode: true });
+    await refreshState();
   }
 
   async function scanSkill() {
@@ -170,10 +165,7 @@ function App() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ source: skillSource })
     });
-
-    if (response.ok) {
-      setScan(await response.json());
-    }
+    if (response.ok) setScan(await response.json());
   }
 
   return (
@@ -182,11 +174,10 @@ function App() {
         <div className="spotlight" onClick={() => setSpotlightOpen(false)}>
           <div className="spotlight-panel" onClick={(event) => event.stopPropagation()}>
             <Search size={18} />
-            <input autoFocus placeholder="Search agents, memories, tasks, secrets..." />
+            <input autoFocus placeholder="Search real messages and telemetry..." />
             <div className="spotlight-results">
-              {allSearchable.slice(0, 5).map((item) => (
-                <button key={item}>{item}</button>
-              ))}
+              {allSearchable.length === 0 && <button>No indexed data yet</button>}
+              {allSearchable.slice(0, 6).map((item) => <button key={item}>{item}</button>)}
             </div>
           </div>
         </div>
@@ -197,7 +188,7 @@ function App() {
           <div className="brand-mark"><Workflow size={22} /></div>
           <div>
             <strong>OmniClaw</strong>
-            <span>Nexus Architect</span>
+            <span>Agentic OS</span>
           </div>
         </div>
 
@@ -208,6 +199,7 @@ function App() {
         </button>
 
         <section className="agent-list">
+          {agentList.length === 0 && <div className="empty-mini">No agents in Supabase.</div>}
           {agentList.map((agent) => (
             <button
               className={agent.id === activeAgent ? 'agent-card active' : 'agent-card'}
@@ -218,18 +210,30 @@ function App() {
               <Bot size={18} />
               <span>
                 <strong>{agent.name}</strong>
-                <small>{agent.status}</small>
+                <small><i className={`status-dot ${agent.status}`} /> {agent.status}</small>
               </span>
             </button>
           ))}
         </section>
 
+        <section className="new-agent">
+          <div className="section-title"><Bot size={16} /> Create Agent</div>
+          <input placeholder="Name" value={newAgent.name} onChange={(event) => setNewAgent({ ...newAgent, name: event.target.value })} />
+          <input placeholder="Role" value={newAgent.role} onChange={(event) => setNewAgent({ ...newAgent, role: event.target.value })} />
+          <textarea placeholder="SOUL.md core instructions" value={newAgent.soul} onChange={(event) => setNewAgent({ ...newAgent, soul: event.target.value })} />
+          <label className="toggle-row">
+            <input type="checkbox" checked={newAgent.freeMode} onChange={(event) => setNewAgent({ ...newAgent, freeMode: event.target.checked })} />
+            Free Mode via Ollama
+          </label>
+          <button className="scan-button" onClick={createAgent}>Create</button>
+        </section>
+
         <section className="sanctum">
           <div className="section-title"><LockKeyhole size={16} /> Sanctum</div>
           <div className="metric-row"><span>Vault</span><strong>AES-256-GCM</strong></div>
-          <div className="metric-row"><span>Database</span><strong>{databaseMode}</strong></div>
+          <div className="metric-row"><span>Database</span><strong>{health.database}</strong></div>
+          <div className="metric-row"><span>Queue</span><strong>{health.queue}</strong></div>
           <div className="metric-row"><span>Prompt keys</span><strong>0 exposed</strong></div>
-          <div className="metric-row"><span>Tool calls</span><strong>Proxy injected</strong></div>
         </section>
       </aside>
 
@@ -237,23 +241,26 @@ function App() {
         <header className="topbar">
           <div>
             <p>Command Center</p>
-            <h1>{active.name}</h1>
+            <h1>{active?.name ?? 'No Agent Selected'}</h1>
           </div>
           <div className="status-pills">
-            <span><Activity size={15} /> Ghost online</span>
+            <span><Activity size={15} /> {health.ghostMode}</span>
             <span><ShieldCheck size={15} /> Zero-knowledge vault</span>
-            <span><GitBranch size={15} /> Inter-agent tags</span>
+            <span><GitBranch size={15} /> BullMQ workers</span>
           </div>
         </header>
+
+        {setupError && <div className="setup-banner">{setupError}</div>}
 
         <div className="workspace">
           <section className="chat-panel">
             <div className="soul-strip">
               <Sparkles size={16} />
               <span>SOUL.md pinned:</span>
-              <strong>{active.soul}</strong>
+              <strong>{active?.soul ?? 'Create an agent to define its mission.'}</strong>
             </div>
             <div className="thread">
+              {!active && <div className="empty-state">No fake data is rendered. Connect Supabase and create a real agent.</div>}
               {(messages[activeAgent] ?? []).map((message) => (
                 <article className={`message ${message.role}`} key={message.id}>
                   <MessageSquare size={15} />
@@ -264,25 +271,26 @@ function App() {
             <div className="composer">
               <input
                 value={draft}
+                disabled={!active}
                 onChange={(event) => setDraft(event.target.value)}
                 onKeyDown={(event) => event.key === 'Enter' && sendMessage()}
-                placeholder={`Message ${active.name}; try "@Researcher check this"`}
+                placeholder={active ? `Queue work for ${active.name}` : 'Create an agent first'}
               />
-              <button onClick={sendMessage}><Send size={17} /></button>
+              <button onClick={sendMessage} disabled={!active}><Send size={17} /></button>
             </div>
           </section>
 
           <aside className="canvas-panel">
             <div className="panel-head">
               <div><TerminalSquare size={17} /> Live Canvas</div>
-              <button><Play size={15} /> Preview</button>
+              <button><Play size={15} /> Worker</button>
             </div>
             <div className="browser-frame">
               <div className="browser-top"><span /><span /><span /></div>
               <div className="canvas-content">
                 <Braces size={34} />
-                <strong>Playwright / HTML render surface</strong>
-                <p>Agents can stream browser automation, code previews, and generated UI into this panel.</p>
+                <strong>Playwright Stealth Runtime</strong>
+                <p>Browser screenshots and navigation traces are written by workers into telemetry.</p>
               </div>
             </div>
           </aside>
@@ -295,10 +303,11 @@ function App() {
           <div className="heartbeat">
             <span />
             <div>
-              <strong>{databaseMode === 'supabase' ? 'Supabase persistence online' : 'Local memory fallback'}</strong>
-              <p>Daemon checks Redis queue every 15-30 minutes.</p>
+              <strong>{health.ok ? 'Production execution ready' : 'Setup required'}</strong>
+              <p>Redis workers check Supabase heartbeat tasks every 15 minutes.</p>
             </div>
           </div>
+          {heartbeatTasks.length === 0 && <div className="empty-mini">No heartbeat tasks found.</div>}
           {heartbeatTasks.slice(0, 4).map((task) => (
             <div className="task-row" key={task.id}>
               <CheckCircle2 size={16} /> {task.title}
@@ -306,13 +315,15 @@ function App() {
           ))}
         </section>
 
-        <section className="skills">
-          <div className="section-title"><Workflow size={16} /> Skill Tree</div>
-          <div className="skill-map">
-            {skillNodes.map((node) => (
-              <button className={`skill-node ${node.state}`} key={node.id} style={{ left: `${node.x}%`, top: `${node.y}%` }}>
-                {node.label}
-              </button>
+        <section className="telemetry">
+          <div className="section-title"><SquareActivity size={16} /> Live Telemetry</div>
+          <div className="telemetry-log">
+            {activeTelemetry.length === 0 && <div className="empty-mini">No telemetry has been recorded.</div>}
+            {activeTelemetry.map((event) => (
+              <div className={`telemetry-row ${event.level}`} key={event.id}>
+                <strong>{event.level}</strong>
+                <span>{event.message}</span>
+              </div>
             ))}
           </div>
         </section>
