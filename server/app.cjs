@@ -12,6 +12,7 @@ const {
 const { enqueueAgentTurn } = require('./queue.cjs');
 const { validateSkill } = require('./skillValidator.cjs');
 const { runBrowserTask } = require('./browser.cjs');
+const device = require('./device.cjs');
 
 dotenv.config();
 
@@ -94,6 +95,38 @@ app.post('/api/secrets', async (req, res, next) => {
 app.post('/api/browser/run', async (req, res, next) => {
   try {
     res.json(await runBrowserTask(req.body));
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post('/api/device/list', async (req, res, next) => {
+  try {
+    res.json({ entries: await device.listFiles(req.body.path) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post('/api/device/read', async (req, res, next) => {
+  try {
+    res.json({ content: await device.readFile(req.body.path) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post('/api/device/write', async (req, res, next) => {
+  try {
+    res.json(await device.writeFile(req.body.path, String(req.body.content ?? '')));
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post('/api/device/run', async (req, res, next) => {
+  try {
+    res.json(await device.runCommand(req.body.command, req.body.args ?? [], req.body.cwd));
   } catch (error) {
     next(error);
   }

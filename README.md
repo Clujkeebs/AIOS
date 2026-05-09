@@ -13,7 +13,7 @@ npm run worker:dev
 npm run dev
 ```
 
-Open `http://localhost:3000`.
+Open `http://localhost:3000` for the landing page or `http://localhost:3000/app` for the command center.
 
 ## Required Infrastructure
 
@@ -96,3 +96,17 @@ OLLAMA_BASE_URL
 ```
 
 Vercel can host the dashboard and API, but the 24/7 worker should run as a separate long-lived process, Docker service, Railway worker, Fly machine, or similar daemon host.
+
+## Local Device Access
+
+Device access is intentionally local-only. It is disabled unless you set:
+
+```bash
+DEVICE_ACCESS_ENABLED=true
+DEVICE_WORKSPACE_ROOT=/absolute/path/to/your/workspace
+DEVICE_COMMAND_ALLOWLIST=git,npm,node,python,python3,ls,pwd,cat,rg
+```
+
+The local API then exposes device endpoints for workspace file listing, reading, writing, and allowlisted command execution. Do not enable `DEVICE_ACCESS_ENABLED` in public Vercel/serverless deployments.
+
+The public Vercel site is a homepage and lightweight dashboard shell. The actual autonomous OS should run on your device or a trusted daemon host where it can access Playwright, local files, Redis, and approved commands.

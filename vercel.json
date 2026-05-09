@@ -5,6 +5,14 @@
     {
       "source": "/api/(.*)",
       "destination": "/api/[...path].js"
+    },
+    {
+      "source": "/app",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/app/(.*)",
+      "destination": "/index.html"
     }
   ]
 }

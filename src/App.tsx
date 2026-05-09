@@ -73,7 +73,7 @@ function colorizeAgents(agents: Agent[]) {
   return agents.map((agent, index) => ({ ...agent, color: agentColors[index % agentColors.length] }));
 }
 
-function App() {
+function CommandCenter() {
   const [activeAgent, setActiveAgent] = useState<AgentId>('');
   const [agentList, setAgentList] = useState<Agent[]>([]);
   const [messages, setMessages] = useState<Record<AgentId, Message[]>>({});
@@ -340,6 +340,93 @@ function App() {
       </aside>
     </main>
   );
+}
+
+function LandingPage() {
+  return (
+    <main className="landing-shell">
+      <nav className="landing-nav">
+        <div className="brand compact">
+          <div className="brand-mark"><Workflow size={22} /></div>
+          <div>
+            <strong>AIOS</strong>
+            <span>Local Agentic OS</span>
+          </div>
+        </div>
+        <div className="landing-actions">
+          <a href="https://github.com/Clujkeebs/AIOS">GitHub</a>
+          <a href="/app" className="primary-link">Open App</a>
+        </div>
+      </nav>
+
+      <section className="landing-hero">
+        <div className="hero-copy">
+          <p className="eyebrow">Runs on your device. Controlled from the web.</p>
+          <h1>AIOS turns your computer into a persistent multi-agent command center.</h1>
+          <p>
+            A local-first evolution of OpenClaw: background workers, secure credential injection,
+            Supabase memory, Redis queues, Playwright automation, and a high-density dashboard.
+          </p>
+          <div className="hero-buttons">
+            <a href="/app" className="primary-link large">Launch Dashboard</a>
+            <a href="https://github.com/Clujkeebs/AIOS" className="secondary-link large">View Source</a>
+          </div>
+        </div>
+        <div className="hero-terminal">
+          <div className="terminal-top"><span /><span /><span /></div>
+          <pre>{`$ npm run api:dev
+API online on :8787
+Supabase required: true
+Redis queue required: true
+
+$ npm run worker:dev
+BullMQ worker online
+heartbeat every 15m
+device tools: local only
+
+$ npm run dev
+dashboard: /app`}</pre>
+        </div>
+      </section>
+
+      <section className="landing-grid">
+        <article>
+          <Activity size={22} />
+          <strong>24/7 worker runtime</strong>
+          <p>Agents run in Redis/BullMQ workers, not the browser tab. Heartbeats continue on a daemon host.</p>
+        </article>
+        <article>
+          <LockKeyhole size={22} />
+          <strong>Secure vault</strong>
+          <p>API keys are AES-256-GCM encrypted and injected only at backend transport time.</p>
+        </article>
+        <article>
+          <Sparkles size={22} />
+          <strong>Stable memory</strong>
+          <p>Every turn rebuilds context from SOUL.md, compressed thread history, and pgvector-ready memories.</p>
+        </article>
+        <article>
+          <TerminalSquare size={22} />
+          <strong>Device access</strong>
+          <p>Local-only tools can use Playwright, workspace files, and approved commands from your machine.</p>
+        </article>
+      </section>
+
+      <section className="landing-setup">
+        <h2>Production shape</h2>
+        <div className="setup-steps">
+          <span>1. Run Supabase SQL</span>
+          <span>2. Add Redis</span>
+          <span>3. Start local worker</span>
+          <span>4. Use /app as the command center</span>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function App() {
+  return window.location.pathname.startsWith('/app') ? <CommandCenter /> : <LandingPage />;
 }
 
 export default App;
